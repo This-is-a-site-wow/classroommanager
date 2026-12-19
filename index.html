@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><base target="_blank"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My assignments</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12132b);--ink:light-dark(#17183a,#eeeefc);--soft:light-dark(#5a5c7c,#b1b3d6);--line:light-dark(#d5d8ee,#34376a);--blue:light-dark(#2d3fd3,#8d9bff);--band:light-dark(#2d3fd3,#2230a6);--red:light-dark(#c4203a,#ff8c9c);--panel:light-dark(#f0f1fd,#1d1f42)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,Verdana,sans-serif}
+.wrap{max-width:1000px;margin:auto;padding-inline:max(16px,4vw)}h1,h2,h3,p{margin:0}
+button,input,select{font:inherit;color:inherit;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 14px}button{cursor:pointer}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #ffb3c6;outline-offset:2px}a{color:var(--blue)}
+header{background:var(--band);color:#fff;padding-block:24px}h1{font-size:clamp(24px,4vw,34px);line-height:1.1}
+.bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}header .bar button{background:#ffb3c6;color:#17183a;border:0;font-weight:500}
+.counts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.counts button{display:flex;align-items:center;gap:clamp(12px,3vw,28px);text-align:left;color:#fff;background:transparent;border:2px solid #ffffff80;border-radius:14px;padding:10px clamp(12px,3vw,28px)}
+.counts b{font-size:clamp(64px,13vw,120px);line-height:1}.counts strong{display:block;font-size:clamp(22px,4vw,34px);line-height:1.2}.counts span{line-height:1.3;font-size:15px}
+.counts button[aria-pressed=true]{background:#fff;color:#2d3fd3}#status{font-size:14px;margin-top:12px}
+main{padding-block:24px 56px}.tabs{display:flex;flex-wrap:wrap;gap:8px}.tabs [aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tools{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:16px}.tools>*{width:100%}
+.group{font-size:18px;margin-top:24px}.row{display:grid;grid-template-columns:60px minmax(0,1fr);gap:14px;align-items:center;padding-block:12px;border-bottom:1px solid var(--line)}
+.g{min-height:56px;border:2px solid var(--line);border-radius:12px;display:grid;place-content:center;text-align:center;font-weight:700;font-size:24px;line-height:1.1}.g small{font-size:13px;font-weight:400}
+.g.low{background:var(--red);border-color:var(--red);color:var(--bg)}
+.row a{font-size:17px;font-weight:500;color:var(--ink);overflow-wrap:anywhere}.row p{font-size:14px;color:var(--soft)}.late{color:var(--red);font-weight:500}
+.week{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-block:16px 8px}.week h2{flex:1 1 200px;font-size:22px}
+.day{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;border-top:1.5px solid var(--line);padding-block:8px;font-size:14px;color:var(--soft)}.day>div>b{display:block;font-size:28px;line-height:1.1;color:var(--ink)}.day.now>div>b{color:var(--blue)}.day .row:last-child{border:0}
+.box{background:var(--panel);border-radius:14px;padding:20px;margin-top:28px}.box p{margin-block:4px 12px;max-width:60ch}
+#soon{background:#ffb3c6;color:#17183a;padding-block:16px}#soon h2{font-size:18px}#soon ul{margin:4px 0 0;padding-left:20px}
+</style></head><body>
+<header><div class="wrap"><div class="bar"><h1>My assignments</h1><button id="reload">Sign in with Google</button></div>
+<div class="counts"><button id="c0"><b>0</b><span><strong id="n0">–</strong>graded 0</span></button><button id="c1"><b>1</b><span><strong id="n1">–</strong>graded 1</span></button></div>
+<p id="status" role="status">Sign in with the student’s Google account to see assignments.</p></div></header>
+<section id="soon" hidden><div class="wrap"><h2>Due soon</h2><ul id="soonList"></ul></div></section>
+<main class="wrap"><div class="tabs" role="tablist"><button role="tab" data-v="low">Graded 0 or 1</button><button role="tab" data-v="all">All assignments</button><button role="tab" data-v="week">Agenda</button></div>
+<div class="tools" id="tools"><input id="q" type="search" placeholder="Search" aria-label="Search"><select id="cls" aria-label="Class"></select></div>
+<div class="week" id="wbar"><h2 id="wk"></h2><button id="prev" aria-label="Previous week">Back</button><button id="now">Today</button><button id="next" aria-label="Next week">Next</button></div>
+<div id="out"></div>
+</main>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+// Paste your Google client ID between the quotes. It is not a password, so it is safe to be public.
+var CLIENT_ID = 'PASTE_YOUR_CLIENT_ID_HERE';
+
+(function(){
+var $=function(i){return document.getElementById(i)},D=null,view='low',pick=null,token=null,until=0,busy=false;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function add(d,n){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)}
+function mon(){var d=new Date();return add(d,-((d.getDay()+6)%7))}
+var week=mon();
+function f(d,o){return new Date(d).toLocaleString('en',o)}
+function low(i){return i.grade===0||i.grade===1}
+function row(i){
+  var late=i.due&&i.due<Date.now()&&!i.turnedIn&&i.grade===null;
+  var st=i.grade!==null?'Graded':i.turnedIn?'Turned in':late?'Missing':'Not turned in';
+  var link=/^https:\/\//.test(i.link)?' href="'+esc(i.link)+'"':'';
+  return '<div class="row"><div class="g '+(low(i)?'low':'')+'">'+(i.grade===null?'<small>No grade</small>':esc(i.grade)+(i.max?'<small>of '+esc(i.max)+'</small>':''))+'</div><div><a'+link+'>'+esc(i.title)+'</a><p>'+esc(i.course)+'</p><p><span class="'+(late?'late':'')+'">'+st+'</span>, '+(i.due?'due '+esc(f(i.due,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'no due date')+'</p></div></div>'}
+function render(){
+  document.querySelectorAll('[data-v]').forEach(function(b){b.setAttribute('aria-selected',b.dataset.v===view)});
+  $('c0').setAttribute('aria-pressed',view==='low'&&pick===0);$('c1').setAttribute('aria-pressed',view==='low'&&pick===1);
+  $('wbar').hidden=view!=='week';$('tools').hidden=view==='week';
+  if(!D)return;
+  var t0=Date.now(),soon=D.items.filter(function(i){return i.due>t0&&i.due<t0+36*36e5&&!i.turnedIn&&i.grade===null});
+  $('soon').hidden=!soon.length;$('soonList').innerHTML=soon.map(function(i){return '<li><b>'+esc(i.title)+'</b>, '+esc(f(i.due,{weekday:'short',hour:'numeric',minute:'2-digit'}))+'</li>'}).join('');
+  var n=function(g){return D.items.filter(function(i){return i.grade===g}).length};$('n0').textContent=n(0);$('n1').textContent=n(1);
+  var q=$('q').value.trim().toLowerCase(),c=$('cls').value,now=Date.now();
+  var L=D.items.slice().sort(function(a,b){return (a.due||9e15)-(b.due||9e15)});
+  if(view==='week'){
+    $('wk').textContent=f(week,{month:'short',day:'numeric'})+' to '+f(add(week,6),{month:'short',day:'numeric'});
+    var h='';for(var k=0;k<7;k++){var d=add(week,k),e=+add(d,1),l=L.filter(function(i){return i.due>=+d&&i.due<e});
+      h+='<div class="day '+(now>=+d&&now<e?'now':'')+'"><div><b>'+d.getDate()+'</b>'+f(d,{weekday:'long'})+'</div><div>'+(l.map(row).join('')||'Nothing due')+'</div></div>'}
+    $('out').innerHTML=h;return}
+  L=L.filter(function(i){return (!c||i.course===c)&&(!q||(i.title+' '+i.course).toLowerCase().indexOf(q)>=0)});
+  var G;
+  if(view==='low'){L.reverse();G=[['Graded 0',0],['Graded 1',1]].filter(function(g){return pick===null||pick===g[1]}).map(function(g){return [g[0],L.filter(function(i){return i.grade===g[1]})]})}
+  else{var open=function(i){return !i.turnedIn&&i.grade===null};
+    G=[['To do',L.filter(function(i){return open(i)&&!(i.due&&i.due<now)})],['Missing',L.filter(function(i){return open(i)&&i.due&&i.due<now})],['Turned in, waiting for a grade',L.filter(function(i){return i.turnedIn&&i.grade===null})],['Graded',L.filter(function(i){return i.grade!==null}).reverse()]]}
+  $('out').innerHTML=G.filter(function(g){return g[1].length}).map(function(g){return '<h2 class="group">'+g[0]+'</h2>'+g[1].map(row).join('')}).join('')||'<div class="box"><h2>Nothing here</h2><p>'+(D.courses?(view==='low'?'No assignments match with a grade of 0 or 1.':'No assignments match.'):'This Google account has no active classes as a student. Sign in with the student\u2019s account.')+'</p></div>';
+}
+var SCOPES='https://www.googleapis.com/auth/classroom.courses.readonly https://www.googleapis.com/auth/classroom.coursework.me.readonly';
+function say(t){$('status').textContent=t}
+function signedIn(){return token&&Date.now()<until}
+function button(){$('reload').disabled=busy;$('reload').textContent=signedIn()?'Refresh':'Sign in with Google'}
+async function all(path,params,key){
+  var out=[],page='';
+  do{var u=new URLSearchParams(params);u.set('pageSize','100');if(page)u.set('pageToken',page);
+    var r=await fetch('https://classroom.googleapis.com/v1/'+path+'?'+u,{headers:{Authorization:'Bearer '+token}}),j=await r.json().catch(function(){return {}});
+    if(!r.ok){var e=new Error(j.error&&j.error.message||'error '+r.status);e.status=r.status;throw e}
+    out=out.concat(j[key]||[]);page=j.nextPageToken}while(page);
+  return out}
+function due(w){if(!w.dueDate)return null;var t=w.dueTime||{};return Date.UTC(w.dueDate.year,w.dueDate.month-1,w.dueDate.day,t.hours||0,t.minutes||0)}
+async function getData(){
+  var cs=await all('courses',{studentId:'me',courseStates:'ACTIVE'},'courses'),items=[],failed=[];
+  await Promise.all(cs.map(async function(c){try{
+    var got=await Promise.all([all('courses/'+c.id+'/courseWork',{},'courseWork'),all('courses/'+c.id+'/courseWork/-/studentSubmissions',{userId:'me'},'studentSubmissions')]),subs={};
+    got[1].forEach(function(x){subs[x.courseWorkId]=x});
+    got[0].forEach(function(w){var x=subs[w.id];if(!x)return;
+      items.push({title:w.title||'Untitled',course:c.name,due:due(w),link:w.alternateLink||'',max:w.maxPoints||null,grade:typeof x.assignedGrade==='number'?x.assignedGrade:null,turnedIn:x.state==='TURNED_IN'||x.state==='RETURNED'})});
+  }catch(e){if(e.status===401)throw e;failed.push(c.name)}}));
+  return {items:items,failed:failed,courses:cs.length}}
+async function load(){
+  if(busy)return;busy=true;button();say('Loading from Google Classroom…');
+  try{var d=D=await getData(),cur=$('cls').value,cs=d.items.map(function(i){return i.course}).filter(function(x,i,a){return a.indexOf(x)===i}).sort();
+    $('cls').innerHTML='<option value="">All classes</option>'+cs.map(function(x){return '<option>'+esc(x)+'</option>'}).join('');$('cls').value=cs.indexOf(cur)>=0?cur:'';
+    say('Updated '+f(new Date(),{hour:'numeric',minute:'2-digit'})+(d.failed.length?'. Couldn\u2019t load: '+d.failed.join(', '):''));render();
+  }catch(e){if(e.status===401){token=null;say('Your sign-in ended. Sign in again to update.')}else say('Couldn\u2019t load from Google Classroom: '+e.message)}
+  busy=false;button()}
+function signIn(){
+  if(CLIENT_ID.indexOf('.apps.googleusercontent.com')<0){say('Setup isn\u2019t finished: paste your Google client ID into index.html.');return}
+  if(!window.google||!google.accounts){say('Google sign-in is still loading. Try again in a moment.');return}
+  google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID.trim(),scope:SCOPES,
+    callback:function(r){if(r.error){say('Google didn\u2019t allow the sign-in: '+r.error);return}
+      if(!google.accounts.oauth2.hasGrantedAllScopes.apply(null,[r].concat(SCOPES.split(' ')))){say('Sign in again and tick both Classroom boxes.');return}
+      token=r.access_token;until=Date.now()+(r.expires_in-60)*1000;load()},
+    error_callback:function(e){say(e.type==='popup_failed_to_open'?'Allow pop-ups for this site, then sign in again.':'Sign-in was closed before it finished.')}
+  }).requestAccessToken()}
+document.querySelectorAll('[data-v]').forEach(function(b){b.onclick=function(){view=b.dataset.v;pick=null;render()}});
+[0,1].forEach(function(n){$('c'+n).onclick=function(){pick=view==='low'&&pick===n?null:n;view='low';render()}});
+$('q').oninput=$('cls').onchange=render;$('reload').onclick=function(){signedIn()?load():signIn()};
+$('prev').onclick=function(){week=add(week,-7);render()};$('next').onclick=function(){week=add(week,7);render()};$('now').onclick=function(){week=mon();render()};
+render();setInterval(function(){if(signedIn())load();else if(D){button();say('Your sign-in ended. Sign in again to update.')}},15*60*1000);
+})();
+</script></body></html>
